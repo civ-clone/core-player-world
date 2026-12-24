@@ -22,6 +22,8 @@ export interface IPlayerWorld extends IDataObject {
   tiles(): PlayerTile[];
   topologyId(): TopologyId;
   width(): number;
+  wrapsX(): boolean;
+  wrapsY(): boolean;
 }
 export declare class PlayerWorld extends DataObject implements IPlayerWorld {
   static readonly transient: string[];
@@ -59,6 +61,8 @@ export declare class PlayerWorld extends DataObject implements IPlayerWorld {
    * key restores them without it: such a game would never send the client its
    * grid, and every later save would carry the same keys. So it is added here
    * when missing. `World` reports `'square'` for a world from such a save.
+   * `wrapsX` and `wrapsY` are added the same way to a save from before a world
+   * could have edges, for which `World` reports that both axes wrap.
    */
   onHydrated(): void;
   tiles(): PlayerTile[];
@@ -68,5 +72,13 @@ export declare class PlayerWorld extends DataObject implements IPlayerWorld {
    */
   topologyId(): TopologyId;
   width(): number;
+  /**
+   * Whether the world wraps east to west, so that a client, which is sent
+   * this rather than the `World`, knows whether its left and right edges join
+   * or are the ends of the map.
+   */
+  wrapsX(): boolean;
+  /** Whether the world wraps north to south: as `wrapsX`, for the top and bottom. */
+  wrapsY(): boolean;
 }
 export default PlayerWorld;

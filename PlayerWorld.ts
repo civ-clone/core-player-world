@@ -27,7 +27,22 @@ export interface IPlayerWorld extends IDataObject {
   tiles(): PlayerTile[];
   topologyId(): TopologyId;
   width(): number;
+  wrapsX(): boolean;
+  wrapsY(): boolean;
 }
+
+/**
+ * Whether `world` wraps on the axis `wraps` asks about. A world from a copy
+ * of core-world from before a world could have edges (0.1.28) does not say,
+ * and wraps both ways.
+ */
+const wrapOf = (world: World, wraps: 'wrapsX' | 'wrapsY'): boolean => {
+  const method = (world as World & { [key in typeof wraps]?: () => boolean })[
+    wraps
+  ];
+
+  return typeof method === 'function' ? method.call(world) !== false : true;
+};
 
 export class PlayerWorld extends DataObject implements IPlayerWorld {
   // The two lookups are transient: they are derived from `_tiles`, which is
@@ -52,7 +67,7 @@ export class PlayerWorld extends DataObject implements IPlayerWorld {
     this._world = world;
     this._ruleRegistry = ruleRegistry;
 
-    this.addKey('height', 'tiles', 'topologyId', 'width');
+    this.addKey('height', 'tiles', 'topologyId', 'width', 'wrapsX', 'wrapsY');
   }
 
   entries(): PlayerTile[] {
@@ -142,6 +157,8 @@ export class PlayerWorld extends DataObject implements IPlayerWorld {
    * key restores them without it: such a game would never send the client its
    * grid, and every later save would carry the same keys. So it is added here
    * when missing. `World` reports `'square'` for a world from such a save.
+   * `wrapsX` and `wrapsY` are added the same way to a save from before a world
+   * could have edges, for which `World` reports that both axes wrap.
    */
   onHydrated(): void {
     this._byPosition = new Map();
@@ -151,9 +168,11 @@ export class PlayerWorld extends DataObject implements IPlayerWorld {
       this.remember(playerTile)
     );
 
-    if (!this.keys().includes('topologyId')) {
-      this.addKey('topologyId');
-    }
+    (['topologyId', 'wrapsX', 'wrapsY'] as const).forEach((key): void => {
+      if (!this.keys().includes(key)) {
+        this.addKey(key);
+      }
+    });
   }
 
   tiles(): PlayerTile[] {
@@ -170,6 +189,20 @@ export class PlayerWorld extends DataObject implements IPlayerWorld {
 
   width(): number {
     return this._world.width();
+  }
+
+  /**
+   * Whether the world wraps east to west, so that a client, which is sent
+   * this rather than the `World`, knows whether its left and right edges join
+   * or are the ends of the map.
+   */
+  wrapsX(): boolean {
+    return wrapOf(this._world, 'wrapsX');
+  }
+
+  /** Whether the world wraps north to south: as `wrapsX`, for the top and bottom. */
+  wrapsY(): boolean {
+    return wrapOf(this._world, 'wrapsY');
   }
 }
 

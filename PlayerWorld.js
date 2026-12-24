@@ -7,6 +7,15 @@ const PlayerTile_1 = require("./PlayerTile");
 const Tile_1 = require("@civ-clone/core-world/Tile");
 const UndiscoveredTile_1 = require("./UndiscoveredTile");
 const VisibilityChanged_1 = require("./Rules/Player/VisibilityChanged");
+/**
+ * Whether `world` wraps on the axis `wraps` asks about. A world from a copy
+ * of core-world from before a world could have edges (0.1.28) does not say,
+ * and wraps both ways.
+ */
+const wrapOf = (world, wraps) => {
+    const method = world[wraps];
+    return typeof method === 'function' ? method.call(world) !== false : true;
+};
 class PlayerWorld extends DataObject_1.DataObject {
     constructor(player, world, ruleRegistry = RuleRegistry_1.instance) {
         super();
@@ -16,7 +25,7 @@ class PlayerWorld extends DataObject_1.DataObject {
         this._player = player;
         this._world = world;
         this._ruleRegistry = ruleRegistry;
-        this.addKey('height', 'tiles', 'topologyId', 'width');
+        this.addKey('height', 'tiles', 'topologyId', 'width', 'wrapsX', 'wrapsY');
     }
     entries() {
         // A copy, matching `World.entries()` — which delegates to
@@ -86,14 +95,18 @@ class PlayerWorld extends DataObject_1.DataObject {
      * key restores them without it: such a game would never send the client its
      * grid, and every later save would carry the same keys. So it is added here
      * when missing. `World` reports `'square'` for a world from such a save.
+     * `wrapsX` and `wrapsY` are added the same way to a save from before a world
+     * could have edges, for which `World` reports that both axes wrap.
      */
     onHydrated() {
         this._byPosition = new Map();
         this._byTile = new Map();
         this._tiles.forEach((playerTile) => this.remember(playerTile));
-        if (!this.keys().includes('topologyId')) {
-            this.addKey('topologyId');
-        }
+        ['topologyId', 'wrapsX', 'wrapsY'].forEach((key) => {
+            if (!this.keys().includes(key)) {
+                this.addKey(key);
+            }
+        });
     }
     tiles() {
         return this.entries();
@@ -107,6 +120,18 @@ class PlayerWorld extends DataObject_1.DataObject {
     }
     width() {
         return this._world.width();
+    }
+    /**
+     * Whether the world wraps east to west, so that a client, which is sent
+     * this rather than the `World`, knows whether its left and right edges join
+     * or are the ends of the map.
+     */
+    wrapsX() {
+        return wrapOf(this._world, 'wrapsX');
+    }
+    /** Whether the world wraps north to south: as `wrapsX`, for the top and bottom. */
+    wrapsY() {
+        return wrapOf(this._world, 'wrapsY');
     }
 }
 exports.PlayerWorld = PlayerWorld;
