@@ -80,4 +80,107 @@ describe('PlayerWorld', (): void => {
       playerWorld.keys().filter((key) => key === 'topologyId')
     ).to.have.length(1);
   });
+
+  it('should send that the world wraps both ways, by default', (): void => {
+    const playerWorld = playerWorldOn(new Generator(4, 6)),
+      plainObject = sent(playerWorld);
+
+    expect(playerWorld.keys()).to.include('wrapsX');
+    expect(playerWorld.keys()).to.include('wrapsY');
+    expect(playerWorld.wrapsX()).to.equal(true);
+    expect(playerWorld.wrapsY()).to.equal(true);
+    expect(plainObject.wrapsX).to.equal(true);
+    expect(plainObject.wrapsY).to.equal(true);
+  });
+
+  (
+    [
+      [false, true],
+      [true, false],
+      [false, false],
+    ] as const
+  ).forEach(([wrapsX, wrapsY]): void => {
+    it(`should send the edges of a world that ${
+      wrapsX ? 'wraps' : 'does not wrap'
+    } east to west and ${
+      wrapsY ? 'wraps' : 'does not wrap'
+    } north to south`, (): void => {
+      const playerWorld = playerWorldOn(new Generator(4, 6)),
+        world = (playerWorld as unknown as { _world: World })._world;
+
+      // As a `World` with edges answers, from core-world 0.1.28.
+      Object.assign(world, {
+        wrapsX: (): boolean => wrapsX,
+        wrapsY: (): boolean => wrapsY,
+      });
+
+      expect(playerWorld.wrapsX()).to.equal(wrapsX);
+      expect(playerWorld.wrapsY()).to.equal(wrapsY);
+      expect(sent(playerWorld).wrapsX).to.equal(wrapsX);
+      expect(sent(playerWorld).wrapsY).to.equal(wrapsY);
+    });
+  });
+
+  it('should send that a world from a copy of core-world without edges wraps both ways', (): void => {
+    const playerWorld = playerWorldOn(new Generator(4, 6)),
+      world = (playerWorld as unknown as { _world: World })._world;
+
+    Object.assign(world, { wrapsX: undefined, wrapsY: undefined });
+
+    expect(sent(playerWorld).wrapsX).to.equal(true);
+    expect(sent(playerWorld).wrapsY).to.equal(true);
+  });
+
+  // Needs a core-world whose worlds can have edges (0.1.28): with an older one
+  // installed there is no such world to send.
+  (typeof (World.prototype as unknown as { wrapsX?: unknown }).wrapsX ===
+    'function'
+    ? it
+    : it.skip)(
+    'should send the edges of a real world that has them',
+    (): void => {
+      const playerWorld = playerWorldOn(
+          new Generator(5, 6, {
+            topology: new (HexOddRTopology as unknown as new (
+              width: number,
+              height: number,
+              wrapY: boolean,
+              wrapX: boolean
+            ) => HexOddRTopology)(6, 5, false, false),
+          })
+        ),
+        plainObject = sent(playerWorld);
+
+      expect(plainObject.topologyId).to.equal('hex-odd-r');
+      expect(plainObject.wrapsX).to.equal(false);
+      expect(plainObject.wrapsY).to.equal(false);
+    }
+  );
+
+  it('should send the edges after loading a save made before they were recorded', (): void => {
+    const playerWorld = playerWorldOn(new Generator(4, 6));
+
+    (playerWorld as unknown as { _keys: string[] })._keys = [
+      'id',
+      'height',
+      'tiles',
+      'topologyId',
+      'width',
+    ];
+    expect(sent(playerWorld)).not.to.have.property('wrapsX');
+    expect(sent(playerWorld)).not.to.have.property('wrapsY');
+
+    playerWorld.onHydrated();
+
+    expect(sent(playerWorld).wrapsX).to.equal(true);
+    expect(sent(playerWorld).wrapsY).to.equal(true);
+
+    playerWorld.onHydrated();
+
+    expect(
+      playerWorld
+        .keys()
+        .filter((key) => ['topologyId', 'wrapsX', 'wrapsY'].includes(key))
+    ).to.eql(['topologyId', 'wrapsX', 'wrapsY']);
+  });
 });
