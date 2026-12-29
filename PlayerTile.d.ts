@@ -35,22 +35,22 @@ export declare class PlayerTile extends DataObject implements IPlayerTile {
   isWater(): boolean;
   player(): Player;
   /**
-   * Reinstall the additional-data accessors after generic hydration.
+   * Ready the additional data after generic hydration.
    *
-   * `Game.inject` calls this if a class defines it, and `PlayerTile` is the
-   * only class in the engine that does — because it is the only one that builds
-   * per-instance structure in its constructor.
-   *
-   * The accessors are installed with `Object.defineProperty` and so are
-   * non-enumerable: `stateKeys()` never sees them, the save never carries them,
-   * and a hydrated `PlayerTile` would have `_keys` naming methods that do not
-   * exist. `toPlainObject()` walks `keys()` and calls each one, so the first
-   * thing to break would be the payload sent to the renderer.
-   *
-   * `false` because the keys come back with the save; re-adding them would
-   * duplicate every one.
+   * A save carries each tile's keys. One made before 0.1.16 has the
+   * additional data's names again for every time the tile was seen, thousands
+   * of times late in a game, so the repeats are dropped here
+   * (civ-clone/web-renderer#2513).
    */
   onHydrated(): void;
+  /**
+   * A method for each piece of additional data there is of a `Tile`, and its
+   * name among the keys, once however often this is called: it is each time
+   * the tile is seen.
+   *
+   * The methods are the class's, not the tile's, as a late game has tens of
+   * thousands of these. Not enumerable, so `stateKeys()` never sees them.
+   */
   private setAdditionalData;
   terrain(): Terrain;
   tile(): Tile;
